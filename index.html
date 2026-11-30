@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>Dawn at Ten Paces — 19th-Century WebXR Duel (Meta Quest 3)</title>
+  <style>
+    :root {
+      --parchment: #f3e8cf;
+      --ink: #221710;
+      --crimson: #7a1f28;
+      --crimson-hover: #962833;
+      --brass: #c99c3c;
+      --slate: rgba(18, 16, 18, 0.84);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #141922;
+      font-family: Georgia, "Times New Roman", serif;
+      color: var(--parchment);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    #landing-overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(20, 24, 34, 0.55), rgba(10, 12, 16, 0.88));
+      z-index: 20;
+      padding: 1.5rem;
+    }
+
+    .duel-card {
+      max-width: 560px;
+      width: 100%;
+      background: linear-gradient(180deg, #f5ead2 0%, #e4d2ad 100%);
+      color: var(--ink);
+      border: 4px solid #5a3d24;
+      outline: 2px solid var(--brass);
+      outline-offset: -10px;
+      padding: 2.2rem 2rem;
+      text-align: center;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+    }
+
+    .duel-card h1 {
+      font-size: 2rem;
+      letter-spacing: 0.04em;
+      margin-bottom: 0.35rem;
+    }
+
+    .duel-card .subtitle {
+      font-style: italic;
+      color: var(--crimson);
+      font-size: 1.05rem;
+      margin-bottom: 1.25rem;
+    }
+
+    .rules-list {
+      text-align: left;
+      margin: 1rem auto 1.5rem;
+      padding: 0.9rem 1.2rem;
+      background: rgba(90, 61, 36, 0.08);
+      border-left: 3px solid var(--crimson);
+      list-style: none;
+      line-height: 1.55;
+      font-size: 0.96rem;
+    }
+
+    .rules-list li + li {
+      margin-top: 0.35rem;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    button {
+      font-family: Georgia, "Times New Roman", serif;
+      cursor: pointer;
+      border: 2px solid var(--brass);
+      padding: 0.9rem 1.4rem;
+      font-size: 1.05rem;
+      font-weight: bold;
+      letter-spacing: 0.04em;
+      transition: background 0.15s ease, transform 0.1s ease;
+    }
+
+    button:active {
+      transform: scale(0.99);
+    }
+
+    #enter-vr-btn {
+      background: var(--crimson);
+      color: #fbf4e4;
+    }
+
+    #enter-vr-btn:hover:not(:disabled) {
+      background: var(--crimson-hover);
+    }
+
+    #enter-vr-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    #desktop-btn {
+      background: #2b241d;
+      color: var(--parchment);
+    }
+
+    #desktop-btn:hover {
+      background: #3d3329;
+    }
+
+    #vr-support-text {
+      margin-top: 1rem;
+      font-size: 0.86rem;
+      color: #4f3b28;
+      line-height: 1.4;
+    }
+
+    /* Desktop Preview HUD */
+    #desktop-hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-top {
+      position: absolute;
+      top: 1.1rem;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--slate);
+      border: 2px solid var(--brass);
+      padding: 0.75rem 1.6rem;
+      text-align: center;
+      min-width: 340px;
+    }
+
+    #hud-phase {
+      font-size: 0.9rem;
+      letter-spacing: 0.08em;
+      color: #e6c678;
+    }
+
+    #hud-timer {
+      font-size: 2.3rem;
+      font-weight: bold;
+      margin: 0.15rem 0;
+    }
+
+    #hud-prompt {
+      font-size: 0.9rem;
+      color: #ded5c0;
+    }
+
+    #hud-ammo {
+      position: absolute;
+      bottom: 1.4rem;
+      right: 1.6rem;
+      background: var(--slate);
+      border: 2px solid var(--brass);
+      padding: 0.55rem 1.1rem;
+      font-size: 1rem;
+      letter-spacing: 0.04em;
+    }
+
+    .crosshair {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      transform: translate(-50%, -50%);
+    }
+
+    .crosshair::before,
+    .crosshair::after {
+      content: "";
+      position: absolute;
+      background: rgba(255, 224, 140, 0.85);
+    }
+
+    .crosshair::before {
+      left: 6px;
+      top: 0;
+      width: 2px;
+      height: 14px;
+    }
+
+    .crosshair::after {
+      top: 6px;
+      left: 0;
+      width: 14px;
+      height: 2px;
+    }
+
+    #hud-outcome {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: var(--slate);
+      border: 3px solid var(--brass);
+      padding: 1.6rem 2.2rem;
+      text-align: center;
+      pointer-events: auto;
+      min-width: 320px;
+    }
+
+    #hud-outcome h2 {
+      font-size: 2rem;
+      color: #ffe399;
+      margin-bottom: 0.4rem;
+    }
+
+    #hud-outcome p {
+      margin-bottom: 1.1rem;
+      font-size: 1rem;
+    }
+
+    #hud-restart-btn {
+      background: var(--crimson);
+      color: #fbf4e4;
+    }
+
+    #damage-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle, transparent 42%, rgba(165, 14, 22, 0.82) 100%);
+      opacity: 0;
+      z-index: 15;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="landing-overlay">
+    <div class="duel-card">
+      <h1>DAWN AT TEN PACES</h1>
+      <p class="subtitle">19th-Century WebXR Duel for Meta Quest 3</p>
+      <ul class="rules-list">
+        <li>• You &amp; your AI rival both stand with full 19th-century avatars.</li>
+        <li>• You begin facing <strong>180° away</strong> from your rival during a <strong>3-second cooldown</strong>.</li>
+        <li>• When the bell rings, turn 180° and shoot down the AI avatar within <strong>1.00 second</strong>.</li>
+        <li>• You have <strong>1 flintlock shot</strong>. If you miss or take longer than 1.00s, the AI shoots your avatar and wins.</li>
+      </ul>
+      <div class="btn-row">
+        <button id="enter-vr-btn" type="button">ENTER VR (META QUEST 3)</button>
+        <button id="desktop-btn" type="button">PLAY DESKTOP PREVIEW</button>
+      </div>
+      <p id="vr-support-text">Checking WebXR support…</p>
+    </div>
+  </div>
+
+  <div id="desktop-hud" class="hidden">
+    <div class="hud-top">
+      <div id="hud-phase">COOLDOWN</div>
+      <div id="hud-timer">3s</div>
+      <div id="hud-prompt">Facing 180° away from rival…</div>
+    </div>
+    <div class="crosshair"></div>
+    <div id="hud-ammo">Shots: 1 / 1</div>
+    <div id="hud-outcome" class="hidden">
+      <h2 id="hud-outcome-title">VICTORY</h2>
+      <p id="hud-outcome-sub"></p>
+      <button id="hud-restart-btn" type="button">DUEL AGAIN (R / SPACE)</button>
+    </div>
+  </div>
+
+  <div id="damage-vignette"></div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
